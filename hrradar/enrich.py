@@ -106,8 +106,13 @@ class Enricher:
 
     def guess_domains(self, companies: list[str]) -> None:
         """Try acme.fi, acme.com, ... and keep the first whose homepage mentions the company's name."""
-        todo = [c for c in dict.fromkeys(companies) if company_slug(c) and company_slug(c) not in self.domains
-                and company_slug(c) not in self.overrides and len(company_slug(c)) >= 3]
+        # A guessed hostname uses the ASCII slug as one DNS label (63 octets max).
+        # Skip oversized names before spending a site slot or attempting MX lookups.
+        todo = []
+        for company in dict.fromkeys(companies):
+            slug = company_slug(company)
+            if 3 <= len(slug) <= 63 and slug not in self.domains and slug not in self.overrides:
+                todo.append(company)
         todo = todo[: self.max_sites]
 
         def one(company: str) -> tuple[str, str]:

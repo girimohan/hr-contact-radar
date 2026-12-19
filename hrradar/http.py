@@ -6,6 +6,7 @@ import urllib.robotparser
 from urllib.parse import urlsplit
 
 import requests
+from urllib3.exceptions import LocationParseError
 
 USER_AGENT = "hr-contact-radar/0.1 (personal job-search tool; one visit per site per day)"
 _local = threading.local()
@@ -73,14 +74,14 @@ def allowed(url: str) -> bool:
 
 def page(url: str, timeout=(6, 15), max_bytes: int = 1_500_000) -> tuple[str, str] | None:
     """Fetch an HTML page if robots.txt allows. Returns (final_url, html) or None."""
-    if not allowed(url):
-        return None
     try:
+        if not allowed(url):
+            return None
         r = session().get(url, timeout=timeout, allow_redirects=True, stream=True)
         if not r.ok or "html" not in r.headers.get("Content-Type", "html"):
             return None
         body = r.raw.read(max_bytes, decode_content=True)
         enc = r.encoding or "utf-8"
         return r.url, body.decode(enc, errors="replace")
-    except (requests.RequestException, LookupError, OSError):
+    except (requests.RequestException, LocationParseError, ValueError, LookupError, OSError):
         return None
